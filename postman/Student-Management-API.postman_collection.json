@@ -1,0 +1,68 @@
+{
+  "info": {
+    "name": "Secure Student Management API",
+    "description": "JWT-authenticated API tests. Run Login first; the returned token is saved to the collection variable jwtToken.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "jwtToken", "value": "" },
+    { "key": "studentId", "value": "2" }
+  ],
+  "item": [
+    {
+      "name": "Health check",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/health" }
+    },
+    {
+      "name": "Login",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Login returns 200', function () { pm.response.to.have.status(200); });",
+          "const body = pm.response.json();",
+          "if (body.token) pm.collectionVariables.set('jwtToken', body.token);",
+          "pm.test('JWT token is returned', function () { pm.expect(body.token).to.be.a('string').and.not.empty; });"
+        ] }
+      }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"admin123\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/login"
+      }
+    },
+    {
+      "name": "Get students",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+        "url": "{{baseUrl}}/api/students"
+      }
+    },
+    {
+      "name": "Add student",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{jwtToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"Anil\",\n  \"course\": \"NodeJS\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/students"
+      }
+    },
+    {
+      "name": "Delete student",
+      "request": {
+        "method": "DELETE",
+        "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+        "url": "{{baseUrl}}/api/students/{{studentId}}"
+      }
+    },
+    {
+      "name": "Get students without token (expect 401)",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/students" }
+    }
+  ]
+}

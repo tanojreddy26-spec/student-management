@@ -1,0 +1,19 @@
+START HERE
+==========
+1. Extract this ZIP.
+2. Open the jwt-student-app folder in VS Code.
+3. Open Terminal 1:
+   cd backend
+   npm install
+   Copy-Item .env.example .env       (Windows PowerShell)
+   # or: cp .env.example .env        (macOS/Linux)
+   Edit backend/.env and set JWT_SECRET to a random value at least 32 characters long.
+   npm run dev
+4. Open Terminal 2:
+   cd frontend
+   npm install
+   npm run dev
+5. Browse to http://localhost:5173
+6. Login: admin / admin123
+
+Full instructions and API details are in README.md.
