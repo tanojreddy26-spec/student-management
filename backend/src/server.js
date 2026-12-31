@@ -9,10 +9,12 @@ const rateLimit = require('express-rate-limit');
 const crypto = require('crypto');
 
 const app = express();
+app.set('trust proxy', 1); // Required for express-rate-limit on Vercel
+
 const PORT = Number(process.env.PORT) || 5000;
 const JWT_SECRET = process.env.JWT_SECRET;
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '1h';
-const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
+const CLIENT_ORIGIN = (process.env.CLIENT_ORIGIN || 'http://localhost:5173').trim();
 
 if (!JWT_SECRET || JWT_SECRET.length < 32) {
     console.error('Configuration error: JWT_SECRET must be set to a random value of at least 32 characters. Copy .env.example to .env and change it.');
@@ -31,6 +33,10 @@ let students = [
     { id: 3, name: 'Suresh', course: 'Angular' }
 ];
 
+// Seed demo user immediately for both local and Vercel serverless
+const demoPasswordHash = bcrypt.hashSync('admin123', 10);
+users.push({ id: 1, username: 'admin', password: demoPasswordHash });
+
 const loginLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 20,
@@ -45,8 +51,8 @@ app.get('/api/health', (_req, res) => {
 
 app.post('/api/login', loginLimiter, async(req, res, next) => {
     try {
-        const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
-        const password = typeof req.body?.password === 'string' ? req.body.password : '';
+        const username = req.body && typeof req.body.username === 'string' ? req.body.username.trim() : '';
+        const password = req.body && typeof req.body.password === 'string' ? req.body.password : '';
 
         if (!username || !password) {
             return res.status(400).json({ message: 'Username and password are required.' });
@@ -89,8 +95,8 @@ app.get('/api/students', verifyToken, (_req, res) => {
 });
 
 app.post('/api/students', verifyToken, (req, res) => {
-    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
-    const course = typeof req.body?.course === 'string' ? req.body.course.trim() : '';
+    const name = req.body && typeof req.body.name === 'string' ? req.body.name.trim() : '';
+    const course = req.body && typeof req.body.course === 'string' ? req.body.course.trim() : '';
 
     if (!name || !course) {
         return res.status(400).json({ message: 'Name and course are required.' });
@@ -128,27 +134,9 @@ app.delete('/api/students/:id', verifyToken, (req, res) => {
     if (students.length === initialLength) {
         return res.status(404).json({ message: 'Student not found.' });
     }
-    return res.json({ message: 'Student deleted successfully' });
+    return res.status(200).json({ message: 'Student deleted successfully.' });
 });
 
-app.use((_req, res) => res.status(404).json({ message: 'Route not found.' }));
+app.listen(3000, () => {
 
-app.use((error, _req, res, _next) => {
-    console.error(error);
-    res.status(500).json({ message: 'Internal server error.' });
-});
-
-async function start() {
-    const passwordHash = await bcrypt.hash('admin123', 10);
-    users.push({ id: 1, username: 'admin', password: passwordHash });
-    app.listen(PORT, () => {
-        console.log(`Backend running at http://localhost:${PORT}`);
-        console.log('Demo login: admin / admin123');
-    });
-}
-
-start().catch((error) => {
-    console.error('Failed to start server:', error);
-    process.exit(1);
-});
-const express = require('express');
+})
