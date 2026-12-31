@@ -22,8 +22,10 @@ export default function App() {
   const [message, setMessage] = useState('');
   const [messageType, setMessageType] = useState('info');
   const [busy, setBusy] = useState(false);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [sparkles, setSparkles] = useState([]);
 
-  // Retro arcade popup state: { open, type: 'success' | 'duplicate', title, text, count }
+  // Arcade Alert modal state
   const [arcadeAlert, setArcadeAlert] = useState({
     open: false,
     type: 'success',
@@ -47,14 +49,21 @@ export default function App() {
     setArcadeAlert((prev) => ({ ...prev, open: false }));
   };
 
-  // Auto-close success popup after 3.5 seconds
-  useEffect(() => {
-    if (!arcadeAlert.open || arcadeAlert.type !== 'success') return;
-    const timer = setTimeout(() => {
-      closeArcadeAlert();
-    }, 3500);
-    return () => clearTimeout(timer);
-  }, [arcadeAlert]);
+  // Sparkle mouse effect
+  const handleMouseClick = (e) => {
+    const id = Date.now() + Math.random();
+    const newSparkles = Array.from({ length: 6 }).map((_, i) => ({
+      id: `${id}-${i}`,
+      x: e.clientX + (Math.random() - 0.5) * 40,
+      y: e.clientY + (Math.random() - 0.5) * 40,
+      size: Math.random() * 12 + 8,
+      delay: Math.random() * 0.1,
+    }));
+    setSparkles((prev) => [...prev, ...newSparkles]);
+    setTimeout(() => {
+      setSparkles((prev) => prev.filter((s) => !newSparkles.find((ns) => ns.id === s.id)));
+    }, 600);
+  };
 
   const logout = useCallback((reason = 'You have been logged out.') => {
     localStorage.removeItem('token');
@@ -89,8 +98,11 @@ export default function App() {
 
   const handleLogin = async (event) => {
     event.preventDefault();
+    setIsLoggingIn(true);
     setBusy(true);
     try {
+      // Allow the 8-bit spin/warp animation to play
+      await new Promise((r) => setTimeout(r, 1200));
       const response = await api.post('/login', { username: username.trim(), password });
       const receivedToken = response.data.token;
       localStorage.setItem('token', receivedToken);
@@ -102,6 +114,7 @@ export default function App() {
     } catch (error) {
       notify(getErrorMessage(error, 'Login failed.'), 'error');
     } finally {
+      setIsLoggingIn(false);
       setBusy(false);
     }
   };
@@ -120,7 +133,7 @@ export default function App() {
       showArcadeAlert(
         'success',
         'SAVED!',
-        `${trimmedName} was registered for ${trimmedCourse}.`,
+        `${trimmedName} registered for ${trimmedCourse}.`,
         updated.length
       );
     } catch (error) {
@@ -149,70 +162,215 @@ export default function App() {
   };
 
   return (
-    <main className="page-shell">
+    <main className={`page-shell ${isLoggingIn ? 'login-warp' : ''}`} onClick={handleMouseClick}>
+      {/* Click sparkles */}
+      {sparkles.map((s) => (
+        <div
+          key={s.id}
+          className="click-sparkle"
+          style={{
+            left: s.x,
+            top: s.y,
+            width: s.size,
+            height: s.size,
+            animationDelay: `${s.delay}s`,
+          }}
+        />
+      ))}
+
       <header className="topbar">
         <a className="brand" href="/" aria-label="Student management home">
-          <span className="brand-mark">S</span>
-          <span>Student<span className="brand-light">Desk</span></span>
+          <span className="brand-mark">★</span>
+          <span>STUDENT <span className="brand-light">MANAGEMENT</span></span>
         </a>
-        <span className="topbar-tag">JWT AUTHENTICATION DEMO</span>
+        <span className="topbar-tag">RETRO 8-BIT EDITION</span>
       </header>
 
-      <section className="hero">
-        <div>
-          <p className="eyebrow">ACADEMIC RECORDS · SECURE ACCESS</p>
-          <h1>Student management,<br /><span>made straightforward.</span></h1>
-          <p className="hero-copy">A full-stack demonstration of React, Express REST APIs and JSON Web Token authentication.</p>
+      {/* Main Pixel Hero Banner */}
+      <section className="pixel-hero-banner">
+        <div className="retro-stars-bg" />
+        <div className="title-block">
+          <span className="pixel-word green">STUDENT</span>
+          <span className="pixel-word orange">MANAGEMENT</span>
+          <span className="pixel-word green">SYSTEM</span>
         </div>
-        <div className="hero-orbit" aria-hidden="true"><div className="orbit-inner">✦</div></div>
+
+        {/* Pixel Character Centerpiece (Your avatar) */}
+        <div className="pixel-avatar-container">
+          <div className="avatar-frame">
+            <div className="avatar-sprite" />
+          </div>
+          <div className="pixel-tag">ADMINISTRATOR</div>
+        </div>
       </section>
 
       {message && <div className={`notice ${messageType}`} role="status">{message}</div>}
 
       {!token ? (
         <section className="login-layout">
-          <div className="login-card">
+          <div className="login-card retro-panel">
             <div className="card-heading">
-              <div className="icon-tile">↗</div>
-              <div><p className="eyebrow">YOUR WORKSPACE</p><h2>Sign in</h2></div>
+              <span className="retro-icon">✦</span>
+              <div>
+                <p className="retro-eyebrow">SYSTEM ACCESS</p>
+                <h2>SIGN IN</h2>
+              </div>
             </div>
-            <p className="muted">Enter your credentials to access the student dashboard.</p>
+            <p className="retro-muted">ENTER CREDENTIALS TO ENTER WORKSPACE</p>
             <form onSubmit={handleLogin} className="form-stack">
-              <label htmlFor="username">Username</label>
-              <input id="username" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Enter username" required />
-              <label htmlFor="password">Password</label>
-              <input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter password" required />
-              <button className="primary-button" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'} <span>→</span></button>
+              <label htmlFor="username">USERNAME</label>
+              <input
+                id="username"
+                autoComplete="username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="admin"
+                required
+              />
+              <label htmlFor="password">PASSWORD</label>
+              <input
+                id="password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                required
+              />
+              <button className="primary-button retro-btn" type="submit" disabled={busy}>
+                {isLoggingIn ? 'LOADING... ✦' : 'ENTER START ►'}
+              </button>
             </form>
-            <div className="demo-credentials"><strong>Demo credentials</strong><span>Username: <code>admin</code></span><span>Password: <code>admin123</code></span></div>
+            <div className="demo-credentials">
+              <strong>DEMO CREDENTIALS:</strong>
+              <span>Username: <code>admin</code></span>
+              <span>Password: <code>admin123</code></span>
+            </div>
           </div>
-          <aside className="info-panel">
-            <p className="eyebrow">HOW ACCESS WORKS</p>
-            <h3>Your session is protected by a signed token.</h3>
-            <ul><li><span>01</span> Credentials are checked by the Express server.</li><li><span>02</span> A signed JWT is returned after successful login.</li><li><span>03</span> Protected API requests include the Bearer token.</li></ul>
+
+          <aside className="info-panel retro-panel">
+            <p className="retro-eyebrow">HOW ACCESS WORKS</p>
+            <h3>SESSION SECURED WITH JWT</h3>
+            <ul className="pixel-list">
+              <li><span>01</span> CREDENTIALS VERIFIED BY EXPRESS SERVER</li>
+              <li><span>02</span> SECURE JWT TOKEN ISSUED</li>
+              <li><span>03</span> AUTHENTICATED REQUESTS ACCEPTED</li>
+            </ul>
           </aside>
         </section>
       ) : (
         <section className="dashboard">
           <div className="dashboard-heading">
-            <div><p className="eyebrow">OVERVIEW</p><h2>Student dashboard</h2><p className="muted">Signed in as <strong>{currentUser || 'admin'}</strong></p></div>
-            <button className="secondary-button" onClick={() => logout()} disabled={busy}>Log out ↗</button>
+            <div>
+              <p className="retro-eyebrow">OVERVIEW</p>
+              <h2>STUDENT DIRECTORY</h2>
+              <p className="retro-muted">SIGNED IN AS: <strong>{currentUser || 'admin'}</strong></p>
+            </div>
+            <button className="secondary-button retro-btn" onClick={() => logout()} disabled={busy}>
+              LOG OUT ✕
+            </button>
           </div>
-          <div className="stats-row"><div className="stat-card"><span className="stat-label">TOTAL STUDENTS</span><strong>{students.length}</strong><span className="stat-foot">Records currently available</span></div><div className="stat-card"><span className="stat-label">SESSION STATUS</span><strong className="status-live">● Active</strong><span className="stat-foot">JWT verified by server</span></div></div>
+
+          <div className="stats-row">
+            <div className="stat-card retro-panel">
+              <span className="stat-label">TOTAL STUDENTS</span>
+              <strong>{students.length} RECORDS</strong>
+            </div>
+            <div className="stat-card retro-panel">
+              <span className="stat-label">SERVER STATUS</span>
+              <strong className="status-live">● ONLINE (JWT)</strong>
+            </div>
+          </div>
+
           <div className="dashboard-grid">
-            <section className="panel add-panel"><p className="eyebrow">NEW RECORD</p><h3>Add a student</h3><p className="muted">Enter the student's details below.</p><form onSubmit={addStudent} className="form-stack"><label htmlFor="student-name">Student name</label><input id="student-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Anil Kumar" maxLength={80} required /><label htmlFor="student-course">Course</label><input id="student-course" value={course} onChange={(e) => setCourse(e.target.value)} placeholder="e.g. Computer Science" maxLength={80} required /><button className="primary-button" type="submit" disabled={busy}>Add student <span>＋</span></button></form></section>
-            <section className="panel list-panel"><div className="list-heading"><div><p className="eyebrow">DIRECTORY</p><h3>Student records</h3></div><button className="refresh-button" onClick={() => fetchStudents()} disabled={busy}>↻ Refresh</button></div><div className="table-wrap"><table><thead><tr><th>ID</th><th>STUDENT</th><th>COURSE</th><th>ACTION</th></tr></thead><tbody>{students.length ? students.map((student) => <tr key={student.id}><td className="id-cell">#{student.id}</td><td className="student-cell">{student.name}</td><td>{student.course}</td><td><button className="delete-button" onClick={() => deleteStudent(student.id)} disabled={busy}>Delete</button></td></tr>) : <tr><td colSpan="4" className="empty-state">No student records found.</td></tr>}</tbody></table></div></section>
+            <section className="panel add-panel retro-panel">
+              <p className="retro-eyebrow">NEW RECORD</p>
+              <h3>ADD A STUDENT</h3>
+              <form onSubmit={addStudent} className="form-stack">
+                <label htmlFor="student-name">STUDENT NAME</label>
+                <input
+                  id="student-name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. Anil Kumar"
+                  maxLength={80}
+                  required
+                />
+                <label htmlFor="student-course">COURSE</label>
+                <input
+                  id="student-course"
+                  value={course}
+                  onChange={(e) => setCourse(e.target.value)}
+                  placeholder="e.g. ReactJS"
+                  maxLength={80}
+                  required
+                />
+                <button className="primary-button retro-btn" type="submit" disabled={busy}>
+                  ADD STUDENT ＋
+                </button>
+              </form>
+            </section>
+
+            <section className="panel list-panel retro-panel">
+              <div className="list-heading">
+                <div>
+                  <p className="retro-eyebrow">DIRECTORY</p>
+                  <h3>STUDENT RECORDS</h3>
+                </div>
+                <button className="refresh-button retro-btn" onClick={() => fetchStudents()} disabled={busy}>
+                  ↻ REFRESH
+                </button>
+              </div>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>STUDENT</th>
+                      <th>COURSE</th>
+                      <th>ACTION</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {students.length ? (
+                      students.map((student) => (
+                        <tr key={student.id}>
+                          <td className="id-cell">#{student.id}</td>
+                          <td className="student-cell">{student.name}</td>
+                          <td>{student.course}</td>
+                          <td>
+                            <button
+                              className="delete-button retro-btn"
+                              onClick={() => deleteStudent(student.id)}
+                              disabled={busy}
+                            >
+                              DELETE
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan="4" className="empty-state">
+                          NO RECORDS FOUND.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
           </div>
         </section>
       )}
 
-      {/* Retro Game Boy / Arcade Alert Modal */}
+      {/* Retro Game Alert Modal */}
       {arcadeAlert.open && (
         <div className="arcade-overlay" role="dialog" aria-modal="true" onClick={closeArcadeAlert}>
           <div className={`arcade-shell ${arcadeAlert.type}`} onClick={(e) => e.stopPropagation()}>
             <div className="arcade-bezel-top">
               <span className={`arcade-led ${arcadeAlert.type}`} />
-              <span className="arcade-label">STUDENTDESK ARCADE · STEREO ALERT</span>
+              <span className="arcade-label">STUDENT SYSTEM · ALARM</span>
             </div>
 
             <div className="arcade-screen">
@@ -243,7 +401,10 @@ export default function App() {
         </div>
       )}
 
-      <footer><span>StudentDesk · Learning project</span><span>React + Express + JWT</span></footer>
+      <footer>
+        <span>STUDENT MANAGEMENT SYSTEM · RETRO EDITION</span>
+        <span>REACT + EXPRESS + JWT</span>
+      </footer>
     </main>
   );
 }
