@@ -5,10 +5,10 @@ const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const api = axios.create({ baseURL: API, timeout: 10000 });
 
 function getErrorMessage(error, fallback) {
-  if (error.response?.status === 401 || error.response?.status === 403) {
-    return error.response.data?.message || 'Your session has expired. Please log in again.';
+  if (error.response && (error.response.status === 401 || error.response.status === 403)) {
+    return (error.response.data && error.response.data.message) || 'Your session has expired. Please log in again.';
   }
-  return error.response?.data?.message || error.message || fallback;
+  return (error.response && error.response.data && error.response.data.message) || error.message || fallback;
 }
 
 export default function App() {
@@ -23,12 +23,38 @@ export default function App() {
   const [messageType, setMessageType] = useState('info');
   const [busy, setBusy] = useState(false);
 
+  // Retro arcade popup state: { open, type: 'success' | 'duplicate', title, text, count }
+  const [arcadeAlert, setArcadeAlert] = useState({
+    open: false,
+    type: 'success',
+    title: '',
+    text: '',
+    count: 0
+  });
+
   const authConfig = useMemo(() => ({ headers: { Authorization: `Bearer ${token}` } }), [token]);
 
   const notify = (text, type = 'info') => {
     setMessage(text);
     setMessageType(type);
   };
+
+  const showArcadeAlert = (type, title, text, count) => {
+    setArcadeAlert({ open: true, type, title, text, count });
+  };
+
+  const closeArcadeAlert = () => {
+    setArcadeAlert((prev) => ({ ...prev, open: false }));
+  };
+
+  // Auto-close success popup after 3.5 seconds
+  useEffect(() => {
+    if (!arcadeAlert.open || arcadeAlert.type !== 'success') return;
+    const timer = setTimeout(() => {
+      closeArcadeAlert();
+    }, 3500);
+    return () => clearTimeout(timer);
+  }, [arcadeAlert]);
 
   const logout = useCallback((reason = 'You have been logged out.') => {
     localStorage.removeItem('token');
@@ -40,18 +66,20 @@ export default function App() {
   }, []);
 
   const fetchStudents = useCallback(async (activeToken = token) => {
-    if (!activeToken) return;
+    if (!activeToken) return [];
     try {
       const response = await api.get('/students', {
         headers: { Authorization: `Bearer ${activeToken}` }
       });
       setStudents(response.data.students);
+      return response.data.students;
     } catch (error) {
-      if (error.response?.status === 401 || error.response?.status === 403) {
+      if (error.response && (error.response.status === 401 || error.response.status === 403)) {
         logout('Your session has expired. Please log in again.');
       } else {
         notify(getErrorMessage(error, 'Unable to fetch students.'), 'error');
       }
+      return [];
     }
   }, [token, logout]);
 
@@ -81,16 +109,24 @@ export default function App() {
   const addStudent = async (event) => {
     event.preventDefault();
     setBusy(true);
+    const trimmedName = name.trim();
+    const trimmedCourse = course.trim();
     try {
-      await api.post('/students', { name: name.trim(), course: course.trim() }, authConfig);
+      await api.post('/students', { name: trimmedName, course: trimmedCourse }, authConfig);
       setName('');
       setCourse('');
-      await fetchStudents();
+      const updated = await fetchStudents();
       notify('Student added successfully.', 'success');
+      showArcadeAlert(
+        'success',
+        'SAVED!',
+        `${trimmedName} was registered for ${trimmedCourse}.`,
+        updated.length
+      );
     } catch (error) {
       const errorMsg = getErrorMessage(error, 'Unable to add student.');
-      if (error.response?.status === 409) {
-        window.alert(errorMsg);
+      if (error.response && error.response.status === 409) {
+        showArcadeAlert('duplicate', 'DUPLICATE!', errorMsg, students.length);
       }
       notify(errorMsg, 'error');
     } finally {
@@ -169,6 +205,44 @@ export default function App() {
           </div>
         </section>
       )}
+
+      {/* Retro Game Boy / Arcade Alert Modal */}
+      {arcadeAlert.open && (
+        <div className="arcade-overlay" role="dialog" aria-modal="true" onClick={closeArcadeAlert}>
+          <div className={`arcade-shell ${arcadeAlert.type}`} onClick={(e) => e.stopPropagation()}>
+            <div className="arcade-bezel-top">
+              <span className={`arcade-led ${arcadeAlert.type}`} />
+              <span className="arcade-label">STUDENTDESK ARCADE · STEREO ALERT</span>
+            </div>
+
+            <div className="arcade-screen">
+              <div className={`arcade-hud ${arcadeAlert.type}`}>
+                <span>{arcadeAlert.type === 'success' ? '1UP' : 'ERR'}</span>
+                <div className="arcade-progress-track">
+                  <div className="arcade-progress-fill" />
+                </div>
+                <span>{arcadeAlert.count} REC</span>
+              </div>
+
+              <div className="arcade-body">
+                <div className={`arcade-badge ${arcadeAlert.type}`}>
+                  {arcadeAlert.type === 'success' ? '★' : '!'}
+                </div>
+                <h4 className="arcade-title">{arcadeAlert.title}</h4>
+                <p className="arcade-text">{arcadeAlert.text}</p>
+                <button className="arcade-btn" type="button" onClick={closeArcadeAlert}>
+                  {arcadeAlert.type === 'success' ? 'CONTINUE ►' : 'TRY AGAIN ↺'}
+                </button>
+              </div>
+            </div>
+
+            <div className="arcade-bezel-bottom">
+              <span>{arcadeAlert.type === 'success' ? 'RECORD SAVED' : 'DUPLICATE BLOCKED'}</span>
+            </div>
+          </div>
+        </div>
+      )}
+
       <footer><span>StudentDesk · Learning project</span><span>React + Express + JWT</span></footer>
     </main>
   );
