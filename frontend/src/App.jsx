@@ -88,7 +88,11 @@ export default function App() {
       await fetchStudents();
       notify('Student added successfully.', 'success');
     } catch (error) {
-      notify(getErrorMessage(error, 'Unable to add student.'), 'error');
+      const errorMsg = getErrorMessage(error, 'Unable to add student.');
+      if (error.response?.status === 409) {
+        window.alert(errorMsg);
+      }
+      notify(errorMsg, 'error');
     } finally {
       setBusy(false);
     }
