@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
@@ -24,10 +24,10 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [sparkles, setSparkles] = useState([]);
-  
+
   const lastSparkleTime = useRef(0);
 
-  // Arcade Alert state
+  // Arcade Alert modal state
   const [arcadeAlert, setArcadeAlert] = useState({
     open: false,
     type: 'success',
@@ -51,17 +51,17 @@ export default function App() {
     setArcadeAlert((prev) => ({ ...prev, open: false }));
   };
 
-  // MOUSE MOVEMENT + CLICK SPARKLE TRAIL
+  // Sparkle mouse movement + click trail
   const spawnSparkles = (x, y, count = 1, isClick = false) => {
-    const id = Math.random();
+    const id = Date.now() + Math.random();
     const newSparkles = Array.from({ length: count }).map((_, i) => ({
       id: `${id}-${i}`,
       x: x + (Math.random() - 0.5) * (isClick ? 40 : 20),
       y: y + (Math.random() - 0.5) * (isClick ? 40 : 20),
-      size: Math.random() * (isClick ? 14 : 10) + (isClick ? 8 : 6),
+      size: Math.random() * (isClick ? 12 : 10) + (isClick ? 8 : 6),
       delay: Math.random() * 0.1,
     }));
-    setSparkles((prev) => [...prev, ...newSparkles].slice(-45)); // Keep particle count smooth
+    setSparkles((prev) => [...prev, ...newSparkles].slice(-45));
     setTimeout(() => {
       setSparkles((prev) => prev.filter((s) => !newSparkles.find((ns) => ns.id === s.id)));
     }, 600);
@@ -69,7 +69,7 @@ export default function App() {
 
   const handleMouseMove = (e) => {
     const now = Date.now();
-    if (now - lastSparkleTime.current > 45) { // Throttled for butter-smooth movement
+    if (now - lastSparkleTime.current > 45) {
       spawnSparkles(e.clientX, e.clientY, 1, false);
       lastSparkleTime.current = now;
     }
@@ -115,7 +115,8 @@ export default function App() {
     setIsLoggingIn(true);
     setBusy(true);
     try {
-      await new Promise((r) => setTimeout(r, 1200)); // Play 8-bit spin animation
+      // Allow the 8-bit spin/warp animation to play
+      await new Promise((r) => setTimeout(r, 1200));
       const response = await api.post('/login', { username: username.trim(), password });
       const receivedToken = response.data.token;
       localStorage.setItem('token', receivedToken);
@@ -180,7 +181,7 @@ export default function App() {
       onMouseMove={handleMouseMove}
       onClick={handleMouseClick}
     >
-      {/* Sparkles Trail */}
+      {/* Click + movement sparkles */}
       {sparkles.map((s) => (
         <div
           key={s.id}
@@ -195,71 +196,85 @@ export default function App() {
         />
       ))}
 
+      <header className="topbar">
+        <a className="brand" href="/" aria-label="Student management home">
+          <span className="brand-mark">★</span>
+          <span>STUDENT <span className="brand-light">MANAGEMENT</span></span>
+        </a>
+        <span className="topbar-tag">RETRO 8-BIT EDITION</span>
+      </header>
+
+      {/* Main Pixel Hero Banner */}
+      <section className="pixel-hero-banner">
+        <div className="retro-stars-bg" />
+        <div className="title-block">
+          <span className="pixel-word green">STUDENT</span>
+          <span className="pixel-word orange">MANAGEMENT</span>
+          <span className="pixel-word green">SYSTEM</span>
+        </div>
+
+        {/* Pixel Character Centerpiece (Your avatar) */}
+        <div className="pixel-avatar-container">
+          <div className="avatar-frame">
+            <div className="avatar-sprite" />
+          </div>
+          <div className="pixel-tag">ADMINISTRATOR</div>
+        </div>
+      </section>
+
       {message && <div className={`notice ${messageType}`} role="status">{message}</div>}
 
       {!token ? (
-        <section className="login-screen-wrapper">
-          {/* Hero Section Banner */}
-          <div className="pixel-hero-container">
-            <h1 className="pixel-banner-title">
-              <span className="word green">STUDENT</span>
-              <span className="word orange">MANAGEMENT</span>
-              <span className="word green">SYSTEM</span>
-            </h1>
-
-            {/* Central Animated Character Representation */}
-            <div className="character-stage">
-              <div className="pixel-boy-avatar">
-                {/* Pixel Avatar */}
-                <div className="avatar-head" />
-                <div className="avatar-body" />
+        <section className="login-layout">
+          <div className="login-card retro-panel">
+            <div className="card-heading">
+              <span className="retro-icon">✦</span>
+              <div>
+                <p className="retro-eyebrow">SYSTEM ACCESS</p>
+                <h2>SIGN IN</h2>
               </div>
-              <div className="pixel-bunny bunny-left" />
-              <div className="pixel-bunny bunny-right" />
-              <div className="pixel-laptop laptop-left" />
-              <div className="pixel-laptop laptop-right" />
             </div>
-
-            {/* Retro Game Ground Creatures */}
-            <div className="ground-pixel-line">
-              <div className="ground-monster monster-1" />
-              <div className="ground-monster monster-2" />
-            </div>
-          </div>
-
-          {/* Interactive User Login Box */}
-          <div className="retro-login-terminal">
-            <div className="terminal-header">=== USER LOGIN ===</div>
+            <p className="retro-muted">ENTER CREDENTIALS TO ENTER WORKSPACE</p>
             <form onSubmit={handleLogin} className="form-stack">
-              <div className="input-row">
-                <label htmlFor="username">USERNAME:</label>
-                <input
-                  id="username"
-                  autoComplete="username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="admin"
-                  required
-                />
-              </div>
-              <div className="input-row">
-                <label htmlFor="password">PASSWORD:</label>
-                <input
-                  id="password"
-                  type="password"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  required
-                />
-              </div>
-              <button className="enter-start-btn" type="submit" disabled={busy}>
+              <label htmlFor="username">USERNAME</label>
+              <input
+                id="username"
+                autoComplete="username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="admin"
+                required
+              />
+              <label htmlFor="password">PASSWORD</label>
+              <input
+                id="password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                required
+              />
+              <button className="primary-button retro-btn" type="submit" disabled={busy}>
                 {isLoggingIn ? 'LOADING... ✦' : 'ENTER START ►'}
               </button>
             </form>
-            <div className="terminal-footer">DEMO: admin / admin123</div>
+            <div className="demo-credentials">
+              <strong>DEMO CREDENTIALS:</strong>
+              <span>Username: <code>admin</code></span>
+              <span>Password: <code>admin123</code></span>
+            </div>
           </div>
+
+          <aside className="info-panel retro-panel">
+            <p className="retro-eyebrow">HOW ACCESS WORKS</p>
+            <h3>SESSION SECURED WITH JWT</h3>
+            <ul className="pixel-list">
+              <li><span>01</span> CREDENTIALS VERIFIED BY EXPRESS SERVER</li>
+              <li><span>02</span> SECURE JWT TOKEN ISSUED</li>
+              <li><span>03</span> AUTHENTICATED REQUESTS ACCEPTED</li>
+            </ul>
+          </aside>
         </section>
       ) : (
         <section className="dashboard">
@@ -367,7 +382,7 @@ export default function App() {
         </section>
       )}
 
-      {/* Retro Arcade Alert Modal */}
+      {/* Retro Game Alert Modal */}
       {arcadeAlert.open && (
         <div className="arcade-overlay" role="dialog" aria-modal="true" onClick={closeArcadeAlert}>
           <div className={`arcade-shell ${arcadeAlert.type}`} onClick={(e) => e.stopPropagation()}>
